@@ -1,0 +1,131 @@
+{
+  "pluginAlias": "BoschLocal",
+  "pluginType": "platform",
+  "singular": true,
+  "headerDisplay": "Each appliance needs its profile, downloaded once with the [Home Connect Profile Downloader](https://github.com/bruestel/homeconnect-profile-downloader) and copied to the Homebridge storage folder. The README has the steps.",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "name": {
+        "title": "Name",
+        "type": "string",
+        "default": "Bosch Appliances"
+      },
+      "appliances": {
+        "title": "Appliances",
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "title": "Name",
+              "type": "string",
+              "required": true,
+              "placeholder": "Oven"
+            },
+            "type": {
+              "title": "Type",
+              "type": "string",
+              "required": true,
+              "enum": [
+                "Oven",
+                "Dishwasher"
+              ]
+            },
+            "ip": {
+              "title": "IP address",
+              "type": "string",
+              "required": true,
+              "description": "Give it a fixed address in your router so this stays right."
+            },
+            "profile": {
+              "title": "Profile file",
+              "type": "string",
+              "required": true,
+              "placeholder": "profile.zip",
+              "description": "The downloaded zip, or the folder it was unpacked to. A plain name is looked for in the Homebridge storage folder. It holds the appliance's key, so keep it private."
+            },
+            "serial": {
+              "title": "Serial number",
+              "type": "string",
+              "description": "Only needed when the profile covers more than one of the same type. The Homebridge log lists them."
+            },
+            "programs": {
+              "title": "Program switches",
+              "description": "Leave empty for the usual ones. The Homebridge log lists the others your appliance has.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "program": {
+                    "title": "Program",
+                    "type": "string",
+                    "placeholder": "HotAir or Eco50"
+                  },
+                  "name": {
+                    "title": "Name in HomeKit",
+                    "type": "string",
+                    "placeholder": "Fan Bake"
+                  }
+                }
+              }
+            },
+            "mainProgram": {
+              "title": "Main program",
+              "type": "string",
+              "placeholder": "HotAir or Eco50",
+              "description": "What the main control starts. Left empty, an oven uses its first program switch, and a dishwasher whatever is selected on it."
+            },
+            "allowStart": {
+              "title": "Allow starting it from HomeKit",
+              "type": "boolean",
+              "default": true,
+              "description": "Untick to only watch it, adjust it and turn it off."
+            },
+            "stopAfterMinutes": {
+              "title": "Oven: turn off after (minutes)",
+              "type": "integer",
+              "minimum": 1,
+              "placeholder": "No limit",
+              "description": "A time limit given to the oven with every start from HomeKit. Leave empty for none."
+            },
+            "hide": {
+              "title": "Leave out",
+              "type": "object",
+              "properties": {
+                "power": {
+                  "title": "Power switch",
+                  "type": "boolean"
+                },
+                "childLock": {
+                  "title": "Child lock switch",
+                  "type": "boolean"
+                },
+                "door": {
+                  "title": "Door sensor",
+                  "type": "boolean"
+                },
+                "light": {
+                  "title": "Oven: light",
+                  "type": "boolean"
+                },
+                "fastPreheat": {
+                  "title": "Oven: fast preheat switch",
+                  "type": "boolean"
+                },
+                "preheated": {
+                  "title": "Oven: preheated sensor",
+                  "type": "boolean"
+                },
+                "finished": {
+                  "title": "Dishwasher: finished sensor",
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
