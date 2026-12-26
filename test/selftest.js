@@ -126,6 +126,11 @@ async function main() {
     return await refuses(() => loadOven(both), /more than one/) && loadOven(both, '999').id === '999' && loadOven(both, SERIAL).id === SERIAL;
   });
 
+  await check("profile: a zip made on a Mac, with its hidden files", () => {
+    const files = Object.entries(profileFiles()).flatMap(([name, content]) => [[`Kitchen/${name}`, content], [`__MACOSX/Kitchen/._${name}`, '\0\x05\x16\x07Mac OS X']]);
+    return loadOven(save('f.zip', makeZip(Object.fromEntries(files)))).id === SERIAL;
+  });
+
   await check('AES: messages of every length survive both ways', () => {
     const [key, iv] = [crypto.randomBytes(32), crypto.randomBytes(16)];
     const [here, there] = [new AesChannel(key, iv), new AesChannel(key, iv, 'appliance')];
