@@ -60,14 +60,15 @@ async function eventually(condition, timeout = 3000) {
 }
 
 /** Runs a test with a simulated appliance and a connected client. */
-async function withAppliance(type, sim, test) {
+async function withAppliance(type, sim, test, { cloud, change = () => {} } = {}) {
   const port = await sim.start();
   const details = loadAppliance(save(`${type}.zip`, makeZip(profileFiles({ aes: sim.aes, type }))), type);
   const logged = [];
   const note = (text) => logged.push(text);
-  const timing = { powerOn: 200, start: 300, settle: 150, stop: 200, poll: 50, idlePoll: 200 };
+  const timing = { powerOn: 200, start: 300, settle: 150, stop: 200, cloud: 300, poll: 50, idlePoll: 200 };
   const Kind = type === 'Oven' ? Oven : Dishwasher;
-  const appliance = new Kind({ ...details, host: '127.0.0.1', port, timing, log: { debug() {}, warn: note, error: note } });
+  const appliance = new Kind({ ...details, host: '127.0.0.1', port, timing, cloud, log: { debug() {}, info() {}, warn: note, error: note } });
+  change(appliance, sim);
   const starts = [];
   sim.on('start', (uid, sent) => starts.push({ uid, sent: new Map(sent.map((option) => [option.uid, option.value])) }));
   const program = (name) => appliance.programs.find((candidate) => candidate.name.endsWith(`.${name}`));
@@ -81,10 +82,10 @@ async function withAppliance(type, sim, test) {
   }
 }
 
-const withOven = (options, test) => withAppliance('Oven', new SimulatedOven(options), ({ appliance: oven, program, ...rest }) => {
+const withOven = (options, test, extra) => withAppliance('Oven', new SimulatedOven(options), ({ appliance: oven, program, ...rest }) => {
   oven.wantedTemperature = 180;
   return test({ oven, hotAir: program('HotAir'), pizza: program('PizzaSetting'), ...rest });
-});
+}, extra);
 
 const withDishwasher = (options, test) => withAppliance('Dishwasher', new SimulatedDishwasher(options), ({ appliance: dishwasher, program, ...rest }) => (
   test({ dishwasher, eco: program('Eco50'), auto: program('Auto2'), ...rest })
@@ -294,6 +295,47 @@ async function main() {
     sim.set([[UID.state, 3], [UID.active, UID.pizza], [UID.setpoint, 230]]);
     return eventually(() => oven.running && oven.target === 230);
   }));
+  const cloudWrites = (sim) => {
+    const writes = [];
+    sim.on('write', (uid, value) => { if (uid === UID.cloudAllowed) writes.push(value); });
+    return writes;
+  };
+  await check('the connection to Bosch is left alone unless asked', () => {
+    let writes;
+    return withOven({}, async ({ sim }) => {
+      await sleep(200);
+      return writes.length === 0 && sim.values.get(UID.cloudConnected) === true;
+    }, { change: (oven, sim) => { writes = cloudWrites(sim); } });
+  });
+  await check('the connection to Bosch is turned off, once, and stays off', () => withOven({}, async ({ oven, sim, logged, hotAir }) => {
+    await eventually(() => oven.read('cloudConnected') === false);
+    const writes = cloudWrites(sim);
+    oven.connection.retryDelay = 50;
+    sim.dropConnections();
+    await eventually(() => !oven.connected);
+    await eventually(() => oven.connected);
+    await oven.start(hotAir);
+    await eventually(() => oven.running);
+    return sim.values.get(UID.cloudAllowed) === false && writes.length === 0 && logged.length === 0;
+  }, { cloud: false }));
+  await check('the connection to Bosch is turned back on', () => withOven({}, async ({ oven, sim }) => {
+    sim.set([[UID.cloudAllowed, false], [UID.cloudConnected, false]]);
+    await eventually(() => oven.read('cloudAllowed') === false);
+    oven.connection.retryDelay = 50;
+    sim.dropConnections();
+    return eventually(() => sim.values.get(UID.cloudConnected) === true);
+  }, { cloud: true }));
+  await check('an appliance that stays connected to Bosch anyway is reported', () => withOven({ quirks: { staysOnline: true } }, ({ logged }) => (
+    eventually(() => logged.some((text) => /still connected/.test(text)))
+  ), { cloud: false }));
+  await check('an appliance without that setting is reported once', () => withOven({}, async ({ oven, sim, logged }) => {
+    oven.connection.retryDelay = 50;
+    sim.dropConnections();
+    await eventually(() => !oven.connected);
+    await eventually(() => oven.connected);
+    await sleep(50);
+    return logged.length === 1 && /in your router instead/.test(logged[0]);
+  }, { cloud: false, change: (oven) => { oven.features.cloudAllowed = []; } }));
   await check('cleaning and programs without a temperature are left out', () => withOven({}, ({ oven }) => (
     oven.programs.map((program) => program.name.split('.').pop()).join() === 'HotAir,TopBottomHeating,PizzaSetting,KeepWarm'
   )));

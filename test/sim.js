@@ -11,6 +11,7 @@
 //   ignoresStop          accepts the stop command and carries on
 //   sleepsThroughPower   ignores being switched on, but wakes for a program
 //   breaksLists          leaves the last bracket off long lists
+//   staysOnline          says it may not connect to Bosch, but stays connected
 //   ignoresTemperature   (oven) starts at its own temperature, whatever it was sent
 
 const http = require('http');
@@ -25,6 +26,7 @@ const IV = Buffer.alloc(16, 'simulated-iv');
 const SERIAL = '012345678901234567';
 
 const UID = {
+  cloudAllowed: 3, cloudConnected: 5,
   active: 256, selected: 257, abort: 512, remoteStart: 517, childLock: 524, door: 527, power: 539,
   remaining: 544, duration: 548, state: 552, temperature: 4096, setpoint: 5120, fastPreheat: 5123,
   light: 6112, preheated: 53260, hotAir: 8208, topBottom: 8209, pizza: 8210, keepWarm: 8229, pyrolysis: 8448,
@@ -35,6 +37,8 @@ const POWER = { Off: 1, On: 2, Standby: 3 };
 const id = (uid) => uid.toString(16).toUpperCase().padStart(4, '0');
 
 const FEATURES = {
+  cloudAllowed: 'BSH.Common.Setting.AllowBackendConnection',
+  cloudConnected: 'BSH.Common.Status.BackendConnected',
   active: 'BSH.Common.Root.ActiveProgram',
   selected: 'BSH.Common.Root.SelectedProgram',
   abort: 'BSH.Common.Command.AbortProgram',
@@ -74,6 +78,7 @@ const DESCRIPTION = `<?xml version="1.0" encoding="UTF-8"?>
     <status access="read" available="true" enumerationType="0002" refCID="03" refDID="80" uid="${id(UID.state)}"/>
     <status access="read" available="true" refCID="01" refDID="00" uid="${id(UID.remoteStart)}"/>
     <status access="read" available="true" enumerationType="0003" refCID="03" refDID="80" uid="${id(UID.door)}"/>
+    <status access="read" available="true" refCID="01" refDID="00" uid="${id(UID.cloudConnected)}"/>
     <statusList access="read" available="true" uid="0301">
       <status access="read" available="true" notifyOnChange="false" refCID="07" refDID="81" uid="${id(UID.temperature)}"/>
     </statusList>
@@ -81,6 +86,7 @@ const DESCRIPTION = `<?xml version="1.0" encoding="UTF-8"?>
   <settingList access="readWrite" available="true" uid="0302">
     <setting access="readWrite" available="true" enumerationType="0006" refCID="03" refDID="80" uid="${id(UID.power)}"/>
     <setting access="readWrite" available="true" refCID="01" refDID="00" uid="${id(UID.childLock)}"/>
+    <setting access="readWrite" available="true" refCID="01" refDID="00" uid="${id(UID.cloudAllowed)}"/>
     <setting access="readWrite" available="true" refCID="01" refDID="00" uid="${id(UID.light)}"/>
   </settingList>
   <eventList uid="0303"><event enumerationType="0001" handling="acknowledge" level="hint" refCID="03" refDID="80" uid="${id(UID.preheated)}"/></eventList>
@@ -104,11 +110,12 @@ const DESCRIPTION = `<?xml version="1.0" encoding="UTF-8"?>
 </device>`;
 
 const DISHES = {
+  cloudAllowed: 3, cloudConnected: 5,
   active: 256, selected: 257, abort: 512, remoteStart: 517, childLock: 524, door: 527, power: 539, finished: 540,
   remaining: 544, state: 552, startIn: 558, extraDry: 5126, auto: 8195, eco: 8196, speed: 8206, care: 8212, favorite: 32828,
 };
 const DISH_FEATURES = {
-  ...Object.fromEntries(['active', 'selected', 'abort', 'remoteStart', 'childLock', 'door', 'power', 'remaining', 'state', 'favorite'].map((name) => [name, FEATURES[name]])),
+  ...Object.fromEntries(['cloudAllowed', 'cloudConnected', 'active', 'selected', 'abort', 'remoteStart', 'childLock', 'door', 'power', 'remaining', 'state', 'favorite'].map((name) => [name, FEATURES[name]])),
   finished: 'BSH.Common.Event.ProgramFinished',
   startIn: 'BSH.Common.Option.StartInRelative',
   extraDry: 'Dishcare.Dishwasher.Option.ExtraDry',
@@ -133,10 +140,12 @@ const DISH_DESCRIPTION = `<?xml version="1.0" encoding="UTF-8"?>
     <status access="read" available="true" enumerationType="0002" refCID="03" refDID="80" uid="${id(DISHES.state)}"/>
     <status access="read" available="true" refCID="01" refDID="00" uid="${id(DISHES.remoteStart)}"/>
     <status access="read" available="true" enumerationType="0003" refCID="03" refDID="80" uid="${id(DISHES.door)}"/>
+    <status access="read" available="true" refCID="01" refDID="00" uid="${id(DISHES.cloudConnected)}"/>
   </statusList>
   <settingList access="readWrite" available="true" uid="0302">
     <setting access="readWrite" available="true" enumerationType="0004" min="1" max="2" refCID="03" refDID="80" uid="${id(DISHES.power)}"/>
     <setting access="readWrite" available="true" refCID="01" refDID="00" uid="${id(DISHES.childLock)}"/>
+    <setting access="readWrite" available="true" refCID="01" refDID="00" uid="${id(DISHES.cloudAllowed)}"/>
   </settingList>
   <eventList uid="0303"><event enumerationType="0001" handling="acknowledge" level="hint" refCID="03" refDID="80" uid="${id(DISHES.finished)}"/></eventList>
   <commandList access="writeOnly" available="true" uid="0304"><command access="none" available="true" refCID="01" refDID="00" uid="${id(DISHES.abort)}"/></commandList>
@@ -224,7 +233,7 @@ class SimulatedAppliance extends EventEmitter {
     super();
     Object.assign(this, { aes, key, quirks });
     this.clients = new Set();
-    this.values = new Map(values);
+    this.values = new Map([[UID.cloudAllowed, true], [UID.cloudConnected, true], ...values]);
     this.silent = false;
     this.clock = setInterval(() => this.tick(), tick);
   }
@@ -302,7 +311,7 @@ class SimulatedAppliance extends EventEmitter {
     } else if (resource === '/ro/allMandatoryValues') {
       reply({ data: [...this.values].map(([uid, value]) => ({ uid, value })) });
     } else if (action === 'POST' && resource === '/ro/values') {
-      const code = data.map(({ uid, value }) => this.write(uid, value)).find(Boolean);
+      const code = data.map(({ uid, value }) => (uid === UID.cloudAllowed ? this.allowCloud(value) : this.write(uid, value))).find(Boolean);
       reply(code ? { code } : {});
     } else if (action === 'POST' && resource === '/ro/activeProgram') {
       const code = this.begin(data[0]);
@@ -310,6 +319,14 @@ class SimulatedAppliance extends EventEmitter {
     } else {
       reply({ code: 404 });
     }
+  }
+
+  allowCloud(value) {
+    this.emit('write', UID.cloudAllowed, value);
+    if (typeof value !== 'boolean') return 536;
+    this.set([[UID.cloudAllowed, value]]);
+    if (!this.quirks.staysOnline) setTimeout(() => this.set([[UID.cloudConnected, value]]), 50);
+    return 0;
   }
 
   /** Changes values as the appliance would, and tells whoever is connected. */

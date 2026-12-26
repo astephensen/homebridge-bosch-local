@@ -88,12 +88,34 @@ The log lists any other programs an appliance has, by the names the settings
 take. If it is ever set up in the Home Connect app again its key may change;
 download the profile again if the log says the key isn't accepted.
 
-After that nothing here uses the internet, so the appliances' access can be
-blocked in your router. Whether every model stays on the LAN without it isn't
-confirmed.
+Don't reset an appliance's network settings, or remove it from the Home Connect
+app, without a reason: its key stops working, and some owners
+[couldn't pair theirs again](https://github.com/hcpy2-0/hcpy/issues/278).
+
+## Keeping it offline
+
+The plugin never uses the internet, but the appliance keeps its own connection
+to Bosch. Set **Its own connection to Bosch** to Off in the settings to stop
+that. It is checked each time the plugin connects, and left alone unless you
+choose Off or On.
+
+With it off:
+
+- HomeKit keeps working. The Home Connect app works at home only.
+- There are no software updates. Set it to On now and then to get them.
+- It can only be turned back on over your own network, from here or the app.
+
+This is the appliance's own setting (`AllowBackendConnection`), and
+[others describe it the same way](https://github.com/vemboy200/home-disconnect#disconnecting-from-the-cloud),
+but turning it off from here hasn't been tried on a real appliance. Blocking
+its internet access in your router is another way, and the one to use if the
+log says it has no such setting. At least one real appliance is known to keep
+answering locally without reaching Bosch.
 
 ## Limits
 
+- At least one oven takes a single local connection at a time, so don't connect
+  another local integration, such as Home Assistant's, to the same appliance.
 - Ovens: one cavity, so only the main one of a double oven. Temperatures in °C
   only. Some don't report the temperature inside, which shows as 0° then.
 - Dishwashers: a program starts with its own default options. Extra Dry, Half
