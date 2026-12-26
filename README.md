@@ -94,23 +94,21 @@ app, without a reason: its key stops working, and some owners
 
 ## Keeping it offline
 
-The plugin never uses the internet, but the appliance keeps its own connection
-to Bosch. Set **Its own connection to Bosch** to Off in the settings to stop
-that. It is checked each time the plugin connects, and left alone unless you
-choose Off or On.
+The plugin never uses the internet, but each appliance keeps its own connection
+to Bosch. To stop that, block the appliance's internet access in your router
+once the plugin is working. Block the internet only: Homebridge still has to
+reach it on your own network.
 
-With it off:
+While it's blocked:
 
-- HomeKit keeps working. The Home Connect app works at home only.
-- There are no software updates. Set it to On now and then to get them.
-- It can only be turned back on over your own network, from here or the app.
+- There are no software updates. Unblock it now and then to get them.
+- The Home Connect app can't reach it when you're away from home.
+- It may show a cross on its Wi-Fi symbol, and its clock may drift.
 
-This is the appliance's own setting (`AllowBackendConnection`), and
-[others describe it the same way](https://github.com/vemboy200/home-disconnect#disconnecting-from-the-cloud),
-but turning it off from here hasn't been tried on a real appliance. Blocking
-its internet access in your router is another way, and the one to use if the
-log says it has no such setting. At least one real appliance is known to keep
-answering locally without reaching Bosch.
+One owner's appliances
+[kept working locally](https://github.com/chris-mc1/homeconnect_local_hass/issues/470)
+through an internet outage, but nobody there had tried it long term. If yours
+stops answering, unblock it.
 
 ## Limits
 

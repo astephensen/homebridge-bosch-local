@@ -1,7 +1,7 @@
 {
   "name": "homebridge-bosch-local",
   "displayName": "Bosch Appliances (local)",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "LAN-only HomeKit control of Bosch ovens and dishwashers with Home Connect. No cloud in daily use.",
   "main": "index.js",
   "private": true,

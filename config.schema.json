@@ -89,32 +89,6 @@
               "placeholder": "No limit",
               "description": "A time limit given to the oven with every start from HomeKit. Leave empty for none."
             },
-            "cloud": {
-              "title": "Its own connection to Bosch",
-              "type": "string",
-              "default": "leave",
-              "oneOf": [
-                {
-                  "title": "Leave as it is",
-                  "enum": [
-                    "leave"
-                  ]
-                },
-                {
-                  "title": "Off",
-                  "enum": [
-                    "off"
-                  ]
-                },
-                {
-                  "title": "On",
-                  "enum": [
-                    "on"
-                  ]
-                }
-              ],
-              "description": "Off stops the appliance talking to Bosch's servers. HomeKit keeps working; the Home Connect app then works at home only. Turn it on now and then for software updates."
-            },
             "hide": {
               "title": "Leave out",
               "type": "object",
